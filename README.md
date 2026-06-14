@@ -2,6 +2,9 @@
 
 Extrinsic calibration for multi-camera rigs using a ChArUco cube target.
 
+The default target in this repository is the large `200mm` ChArUco cube under
+`data/charuco_cube_200mm/`.
+
 The core pipeline is camera-agnostic: it consumes saved images plus per-camera
 intrinsics JSON files, estimates the cube pose in each camera with PnP, and
 optimizes relative camera poses across multiple observations.
@@ -68,7 +71,9 @@ porting guide and optional FFS/TensorRT depth verification path.
 
 ## Important Files
 
-- `data/charuco_cube_3d_model_complete_mini.json`: 3D model of the ChArUco cube.
+- `data/charuco_cube_200mm/charuco_cube_3d_model_200mm.json`: default 200mm cube 3D marker model.
+- `data/charuco_cube_200mm/pdf/`: printable face PDFs.
+- `data/charuco_cube_3d_model_complete_mini.json`: old 75mm mini cube model, kept for compatibility.
 - `scripts/process_charuco_cube_pose_3cam.py`: marker detection and PnP.
 - `scripts/optimize_camera_relative_pose_3cam.py`: bundle-style relative pose optimization.
 - `scripts/capture_3cam_d405_color_only.py`: lightweight RealSense D4xx RGB capture adapter.
@@ -87,3 +92,13 @@ cam0_to_cam2: P_cam2 = R * P_cam0 + t
 It also writes `world_to_cam0`, `world_to_cam1`, and `world_to_cam2` for
 downstream multi-view pipelines.
 
+## Using Another Cube Model
+
+The PnP scripts accept `--model`. For example, to use the old 75mm mini cube:
+
+```bash
+python scripts/process_charuco_cube_pose_3cam.py \
+  --input_dir output/d405_3cam \
+  --output_dir output/poses_3cam \
+  --model data/charuco_cube_3d_model_complete_mini.json
+```

@@ -20,15 +20,15 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-SQUARES_X = 4
-SQUARES_Y = 4
-SQUARE_SIZE = 15  # mm
-MARKER_SIZE = 11
+SQUARES_X = 5
+SQUARES_Y = 5
+SQUARE_SIZE = 35  # mm
+MARKER_SIZE = 26  # mm
 ARUCO_DICT = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_100)
 
 SCRIPT_DIR = Path(os.path.dirname(os.path.abspath(__file__)))
 PKG_DIR = SCRIPT_DIR.parent
-DEFAULT_MODEL_PATH = PKG_DIR / 'data' / 'charuco_cube_3d_model_complete_mini.json'
+DEFAULT_MODEL_PATH = PKG_DIR / 'data' / 'charuco_cube_200mm' / 'charuco_cube_3d_model_200mm.json'
 
 
 def load_K_D_from_intrinsics(path):
@@ -50,16 +50,28 @@ def detect_face_markers(img):
     return corners, ids
 
 
+def marker_face_candidates(model, marker_id):
+    """Return candidate face ids for a marker id.
+
+    The 75mm mini model uses globally unique marker ids. The 200mm Calib.io
+    cube reuses a few marker ids across adjacent face-id ranges, so its mapping
+    stores multiple candidate faces for those ids.
+    """
+    mapping = model.get('marker_id_mapping', {}).get(str(marker_id))
+    if mapping is None:
+        return []
+    if isinstance(mapping, list):
+        return [int(m['face_id']) for m in mapping]
+    return [int(mapping['face_id'])]
+
+
 def determine_face(marker_ids, model):
     if marker_ids is None or len(marker_ids) == 0:
         return None
     face_scores = {}
     for mid in marker_ids.flatten():
-        m = model['marker_id_mapping'].get(str(mid))
-        if m is None:
-            continue
-        fid = m['face_id']
-        face_scores[fid] = face_scores.get(fid, 0) + 1
+        for fid in marker_face_candidates(model, mid):
+            face_scores[fid] = face_scores.get(fid, 0) + 1
     if not face_scores:
         return None
     return max(face_scores.items(), key=lambda x: x[1])[0]

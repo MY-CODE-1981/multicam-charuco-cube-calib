@@ -24,8 +24,17 @@ def build_global_marker_lookup(model):
     lookup = {}
     for fid, fd in model['faces'].items():
         for mid, md in fd['markers'].items():
-            lookup[mid] = np.array(md['corners_3d'])
+            lookup.setdefault(mid, []).append((int(fid), np.array(md['corners_3d'])))
     return lookup
+
+
+def marker_face_candidates(model, marker_id):
+    mapping = model.get('marker_id_mapping', {}).get(str(marker_id))
+    if mapping is None:
+        return []
+    if isinstance(mapping, list):
+        return [int(m['face_id']) for m in mapping]
+    return [int(mapping['face_id'])]
 
 
 def pnp_all_markers(img_bgr, K, D, model, glookup, aruco_dict):
@@ -35,15 +44,21 @@ def pnp_all_markers(img_bgr, K, D, model, glookup, aruco_dict):
     if ids is None or len(ids) == 0:
         return None
 
+    face_scores = {}
+    for mid in ids.flatten():
+        for fid in marker_face_candidates(model, mid):
+            face_scores[fid] = face_scores.get(fid, 0) + 1
+    if not face_scores:
+        return None
+    best_face = max(face_scores.items(), key=lambda x: x[1])[0]
+    face_markers = model['faces'][str(best_face)]['markers']
+
     obj_pts, img_pts = [], []
-    face_ids_seen = set()
     for i, mid in enumerate(ids.flatten()):
         s = str(mid)
-        if s in glookup:
-            obj_pts.append(glookup[s])
+        if s in face_markers:
+            obj_pts.append(np.array(face_markers[s]['corners_3d']))
             img_pts.append(corners[i][0])
-            if s in model['marker_id_mapping']:
-                face_ids_seen.add(model['marker_id_mapping'][s]['face_id'])
     if len(obj_pts) < 2:
         return None
 
@@ -55,7 +70,7 @@ def pnp_all_markers(img_bgr, K, D, model, glookup, aruco_dict):
     return {
         'rvec': rvec.flatten(),
         'tvec': tvec.flatten(),
-        'face_ids': sorted(face_ids_seen),
+        'face_ids': [int(best_face)],
         'num_markers': int(len(ids)),
         'num_matched': len(obj_pts) // 4,
     }
@@ -76,7 +91,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--image_dir', default=str(PKG_DIR / 'output' / 'images_with_depth'))
     ap.add_argument('--cube_data', default=str(PKG_DIR / 'output' / 'cube_data'))
-    ap.add_argument('--model', default=str(PKG_DIR / 'data' / 'charuco_cube_3d_model_complete_mini.json'))
+    ap.add_argument('--model', default=str(PKG_DIR / 'data' / 'charuco_cube_200mm' / 'charuco_cube_3d_model_200mm.json'))
     args = ap.parse_args()
 
     image_dir = Path(args.image_dir)

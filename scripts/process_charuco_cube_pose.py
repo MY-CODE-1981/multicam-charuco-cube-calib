@@ -17,11 +17,11 @@ import json
 import argparse
 from pathlib import Path
 
-# CharUcoボード設定（ミニサイズ）
-SQUARES_X = 4
-SQUARES_Y = 4
-SQUARE_SIZE = 15  # mm
-MARKER_SIZE = 11  # mm
+# Default ChArUco cube pattern (large 200mm cube)
+SQUARES_X = 5
+SQUARES_Y = 5
+SQUARE_SIZE = 35  # mm
+MARKER_SIZE = 26  # mm
 
 ARUCO_DICT = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_100)
 
@@ -29,7 +29,7 @@ SCRIPT_DIR = Path(os.path.dirname(os.path.abspath(__file__)))
 PKG_DIR = SCRIPT_DIR.parent
 DEFAULT_INPUT_DIR = PKG_DIR / 'output' / 'images'
 DEFAULT_OUTPUT_DIR = PKG_DIR / 'output' / 'poses'
-DEFAULT_MODEL_PATH = PKG_DIR / 'data' / 'charuco_cube_3d_model_complete_mini.json'
+DEFAULT_MODEL_PATH = PKG_DIR / 'data' / 'charuco_cube_200mm' / 'charuco_cube_3d_model_200mm.json'
 
 
 def create_charuco_board(start_id=0):
@@ -84,6 +84,15 @@ def detect_aruco_markers(img, aruco_dict):
     return marker_corners, marker_ids, face_id
 
 
+def marker_face_candidates(model, marker_id):
+    mapping = model.get('marker_id_mapping', {}).get(str(marker_id))
+    if mapping is None:
+        return []
+    if isinstance(mapping, list):
+        return [int(m['face_id']) for m in mapping]
+    return [int(mapping['face_id'])]
+
+
 def determine_face_from_markers(marker_ids, model):
     """検出されたマーカーIDから面を特定"""
     if marker_ids is None or len(marker_ids) == 0:
@@ -91,9 +100,7 @@ def determine_face_from_markers(marker_ids, model):
 
     face_scores = {}
     for mid in marker_ids.flatten():
-        mid_str = str(mid)
-        if mid_str in model['marker_id_mapping']:
-            face_id = model['marker_id_mapping'][mid_str]['face_id']
+        for face_id in marker_face_candidates(model, mid):
             face_scores[face_id] = face_scores.get(face_id, 0) + 1
 
     if not face_scores:

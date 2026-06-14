@@ -17,7 +17,8 @@ Minimum required files:
 
 ```text
 multi_camera_extrinsic_calib/
-  data/charuco_cube_3d_model_complete_mini.json
+  data/charuco_cube_200mm/charuco_cube_3d_model_200mm.json
+  data/charuco_cube_200mm/pdf/*.pdf
   scripts/capture_3cam_d405_color_only.py
   scripts/process_charuco_cube_pose_3cam.py
   scripts/optimize_camera_relative_pose_3cam.py
@@ -72,6 +73,7 @@ cd /path/to/multi_camera_extrinsic_calib
 python scripts/capture_3cam_d405_color_only.py --tty
 ```
 
+Print and assemble the `200mm` cube faces from `data/charuco_cube_200mm/pdf/`.
 Press Enter once per static ChArUco cube pose. Capture 20-40 usable poses.
 Move and rotate the cube so all three cameras see at least one cube face in many
 frames. Quit with `q` + Enter.
@@ -125,6 +127,15 @@ The output uses cam0 as the world frame:
 - `world_to_cam0`, `world_to_cam1`, `world_to_cam2` are also written for
   downstream multi-view pipelines.
 
+The default model is:
+
+```text
+data/charuco_cube_200mm/charuco_cube_3d_model_200mm.json
+```
+
+Use `--model data/charuco_cube_3d_model_complete_mini.json` only for the old
+75mm mini cube.
+
 ## Optional Point-Cloud Verification
 
 This requires each frame to contain `depth.png` and `ir_left_to_color`
@@ -151,4 +162,3 @@ cam0->cam1 baseline = 429.3 mm
 cam0->cam2 baseline = 387.4 mm
 cam1->cam2 baseline = 315.8 mm
 ```
-

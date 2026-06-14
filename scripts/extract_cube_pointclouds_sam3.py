@@ -97,10 +97,10 @@ def sam3_worker(request_queue, response_queue, token, device):
 
 # ─── ChArUco キューブ PnP (process_charuco_cube_pose.py から流用) ───
 
-SQUARES_X = 4
-SQUARES_Y = 4
-SQUARE_SIZE = 15
-MARKER_SIZE = 11
+SQUARES_X = 5
+SQUARES_Y = 5
+SQUARE_SIZE = 35
+MARKER_SIZE = 26
 
 
 def load_camera_info(path):
@@ -114,42 +114,38 @@ def load_camera_info(path):
     return K, D, info
 
 
-def _build_global_marker_lookup(model):
-    """全 face の marker corners_3d をマーカ ID → corners_3d の flat dict にまとめる"""
-    lookup = {}
-    for fid, fd in model['faces'].items():
-        for mid, md in fd['markers'].items():
-            lookup[mid] = np.array(md['corners_3d'])
-    return lookup
-
-
-_GLOBAL_MARKER_CACHE = {}
+def _marker_face_candidates(model, marker_id):
+    mapping = model.get('marker_id_mapping', {}).get(str(marker_id))
+    if mapping is None:
+        return []
+    if isinstance(mapping, list):
+        return [int(m['face_id']) for m in mapping]
+    return [int(mapping['face_id'])]
 
 
 def detect_and_pnp_charuco(img_bgr, K, D, model, aruco_dict, cv2):
-    """全 face のマーカーをまとめて PnP (face 多数決しない)"""
+    """検出マーカーから face を多数決し、その face 上の marker で PnP"""
     gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
     det = cv2.aruco.ArucoDetector(aruco_dict, cv2.aruco.DetectorParameters())
     corners, ids, _ = det.detectMarkers(gray)
     if ids is None or len(ids) == 0:
         return None
 
-    # global lookup (キャッシュ)
-    mid_key = id(model)
-    if mid_key not in _GLOBAL_MARKER_CACHE:
-        _GLOBAL_MARKER_CACHE[mid_key] = _build_global_marker_lookup(model)
-    glookup = _GLOBAL_MARKER_CACHE[mid_key]
+    face_scores = {}
+    for mid in ids.flatten():
+        for fid in _marker_face_candidates(model, mid):
+            face_scores[fid] = face_scores.get(fid, 0) + 1
+    if not face_scores:
+        return None
+    best_face = max(face_scores.items(), key=lambda x: x[1])[0]
+    face_markers = model['faces'][str(best_face)]['markers']
 
-    # 全マーカーの 3D/2D 対応を集める (face 問わず)
     obj_pts, img_pts = [], []
-    face_ids_seen = set()
     for i, mid in enumerate(ids.flatten()):
         s = str(mid)
-        if s in glookup:
-            obj_pts.append(glookup[s])
+        if s in face_markers:
+            obj_pts.append(np.array(face_markers[s]['corners_3d']))
             img_pts.append(corners[i][0])
-            if s in model['marker_id_mapping']:
-                face_ids_seen.add(model['marker_id_mapping'][s]['face_id'])
     if len(obj_pts) < 2:
         return None
 
@@ -161,8 +157,8 @@ def detect_and_pnp_charuco(img_bgr, K, D, model, aruco_dict, cv2):
     return {
         'rvec': rvec.flatten(),
         'tvec': tvec.flatten(),
-        'face_id': int(min(face_ids_seen)) if face_ids_seen else -1,
-        'face_ids': sorted(face_ids_seen),
+        'face_id': int(best_face),
+        'face_ids': [int(best_face)],
         'num_markers': int(len(ids)),
         'corners': corners,
         'ids': ids,
@@ -221,7 +217,7 @@ def main():
     ap.add_argument('--output_dir', type=str,
                     default=str(pkg_dir / 'output' / 'cube_data'))
     ap.add_argument('--model', type=str,
-                    default=str(pkg_dir / 'data' / 'charuco_cube_3d_model_complete_mini.json'))
+                    default=str(pkg_dir / 'data' / 'charuco_cube_200mm' / 'charuco_cube_3d_model_200mm.json'))
     ap.add_argument('--token', default=os.environ.get('HF_TOKEN'))
     ap.add_argument('--device', default='cuda')
     ap.add_argument('--max_range', type=float, default=0.5,
