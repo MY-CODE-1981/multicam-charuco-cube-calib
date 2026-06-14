@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>multi_camera_extrinsic_calib</name>
+  <version>0.1.0</version>
+  <description>
+    Multi-camera extrinsic (relative pose) calibration using a ChArUco cube target.
+    Captures synchronized image pairs from two stereo cameras' left rectified images,
+    estimates camera-to-cube poses via PnP, then optimizes the relative pose between
+    the two cameras across multiple observations.
+  </description>
+
+  <maintainer email="watabe@example.com">watabe</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>message_filters</exec_depend>
+  <exec_depend>handcamera_driver</exec_depend>
+</package>

@@ -1,0 +1,22 @@
+# 画像 (大量・再生成可能)
+output/images/**/*.png
+output/poses/*.png
+output/poses_3cam/*.png
+output/result/*.png
+
+# Raw captures (再生成可能)
+output/d405_3cam/
+output/d405_3cam.back/
+output/poses_3cam.back/
+output/cube_data/
+output/images_with_depth/
+output/tiled_frames/
+output/synced_images_*.h5
+
+# Python
+__pycache__/
+*.pyc
+
+# Editor
+*.swp
+.vscode/
